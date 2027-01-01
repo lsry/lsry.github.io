@@ -1,0 +1,175 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <meta charset="UTF-8">
+    <meta http-equiv="X-UA-Compatible" content="IE=edge">
+    <link href="../css/text.css" rel="stylesheet">
+    <link href="../css/code.css" rel="stylesheet">
+    <link rel="shortcut icon" href="../img/lsry.png">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>利用-ai-對話解決單點登錄問題</title>
+    <script type="text/javascript" src="../js/pele.global.js"></script>
+</head>
+<body>
+ <div class="inner">
+   <h2 id="利用-ai-對話解決單點登錄問題">利用 AI 對話解決單點登錄問題</h2>
+<h3 id="零問題背景">零、問題背景</h3>
+<p>當前有個網站，部署了一堆服務，使用單點登錄來確保每個服務能正確獲得用戶憑據。但是突然出現在登錄界面登錄后，隻能訪問主應用的頁面，訪問其他應用服務頁面時候會再次重定向的登錄頁，讓用戶二次登錄的問題。該網站使用的單點登錄框架
+<code>net.unicon.cas</code>
+之前從未接觸過，隻是默認在應用代碼中使用，未考慮其作用行爲。于是爲了解決這個問題，采用
+AI
+對話方式排查問題原因。在不直接介入代碼，僅僅靠現象便直接解決了問題。</p>
+<h3 id="壹對話邏輯過程">壹、對話邏輯過程</h3>
+<h4 id="一詢問框架">一、詢問框架</h4>
+<p>對代碼依賴遍覽之后，發現使用了
+<code>net.unicon.cas</code>，但是并不熟悉其使用情況，一開始針對此詢問是最好的選擇，作爲問題背景。于是通過
+AI 簡單了解該框架的作用如下：<br />
+1. 添加依赖</p>
+<pre><code>&lt;dependency&gt;
+    &lt;groupId&gt;net.unicon.cas&lt;/groupId&gt;
+    &lt;artifactId&gt;cas-client-autoconfig-support&lt;/artifactId&gt;
+    &lt;version&gt;2.3.0-GA&lt;/version&gt;
+&lt;/dependency&gt;</code></pre>
+<ol start="2" type="1">
+<li>配置CAS客户端信息：在 <code>application.yml</code> 或
+<code>application.properties</code> 文件中，配置 CAS
+服务器和当前客户端的地址。</li>
+</ol>
+<div class="sourceCode" id="cb2"><pre class="sourceCode yaml"><code class="sourceCode yaml"><span id="cb2-1"><a href="#cb2-1" aria-hidden="true" tabindex="-1"></a><span class="fu">cas</span><span class="kw">:</span></span>
+<span id="cb2-2"><a href="#cb2-2" aria-hidden="true" tabindex="-1"></a><span class="at">  </span><span class="co"># CAS 服务器的地址前缀</span></span>
+<span id="cb2-3"><a href="#cb2-3" aria-hidden="true" tabindex="-1"></a><span class="at">  </span><span class="fu">server-url-prefix</span><span class="kw">:</span><span class="at"> http://your-cas-server.com:8080/cas</span></span>
+<span id="cb2-4"><a href="#cb2-4" aria-hidden="true" tabindex="-1"></a><span class="at">  </span><span class="co"># CAS 服务器的登录地址</span></span>
+<span id="cb2-5"><a href="#cb2-5" aria-hidden="true" tabindex="-1"></a><span class="at">  </span><span class="fu">server-login-url</span><span class="kw">:</span><span class="at"> http://your-cas-server.com:8080/cas/login</span></span>
+<span id="cb2-6"><a href="#cb2-6" aria-hidden="true" tabindex="-1"></a><span class="at">  </span><span class="co"># 当前应用的访问地址，即CAS认证成功后的回调地址</span></span>
+<span id="cb2-7"><a href="#cb2-7" aria-hidden="true" tabindex="-1"></a><span class="at">  </span><span class="fu">client-host-url</span><span class="kw">:</span><span class="at"> http://your-client-app.com:8081</span></span>
+<span id="cb2-8"><a href="#cb2-8" aria-hidden="true" tabindex="-1"></a><span class="at">  </span><span class="co"># 验证协议类型，常用的是 cas3 或 CAS3</span></span>
+<span id="cb2-9"><a href="#cb2-9" aria-hidden="true" tabindex="-1"></a><span class="at">  </span><span class="fu">validation-type</span><span class="kw">:</span><span class="at"> cas3</span></span></code></pre></div>
+<ul>
+<li><code>server-url-prefix</code>和<code>server-login-url</code>都指向
+CAS 服务端地址。</li>
+<li><code>client-host-url</code>是你应用的根地址，务必与CAS服务端配置的授权服务地址一致，否则可能会报错“Application
+Not Authorized to Use CAS”。</li>
+</ul>
+<ol start="3" type="1">
+<li>启用CAS客户端：在你的 Spring Boot 启动类上，添加
+<code>@EnableCasClient</code> 注解即可启用所有自动配置。</li>
+</ol>
+<div class="sourceCode" id="cb3"><pre class="sourceCode java"><code class="sourceCode java"><span id="cb3-1"><a href="#cb3-1" aria-hidden="true" tabindex="-1"></a><span class="kw">import</span> <span class="im">net</span><span class="op">.</span><span class="im">unicon</span><span class="op">.</span><span class="im">cas</span><span class="op">.</span><span class="im">client</span><span class="op">.</span><span class="im">configuration</span><span class="op">.</span><span class="im">EnableCasClient</span><span class="op">;</span></span>
+<span id="cb3-2"><a href="#cb3-2" aria-hidden="true" tabindex="-1"></a><span class="kw">import</span> <span class="im">org</span><span class="op">.</span><span class="im">springframework</span><span class="op">.</span><span class="im">boot</span><span class="op">.</span><span class="im">SpringApplication</span><span class="op">;</span></span>
+<span id="cb3-3"><a href="#cb3-3" aria-hidden="true" tabindex="-1"></a><span class="kw">import</span> <span class="im">org</span><span class="op">.</span><span class="im">springframework</span><span class="op">.</span><span class="im">boot</span><span class="op">.</span><span class="im">autoconfigure</span><span class="op">.</span><span class="im">SpringBootApplication</span><span class="op">;</span></span>
+<span id="cb3-4"><a href="#cb3-4" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb3-5"><a href="#cb3-5" aria-hidden="true" tabindex="-1"></a><span class="at">@SpringBootApplication</span></span>
+<span id="cb3-6"><a href="#cb3-6" aria-hidden="true" tabindex="-1"></a><span class="at">@EnableCasClient</span></span>
+<span id="cb3-7"><a href="#cb3-7" aria-hidden="true" tabindex="-1"></a><span class="kw">public</span> <span class="kw">class</span> YourApplication <span class="op">{</span></span>
+<span id="cb3-8"><a href="#cb3-8" aria-hidden="true" tabindex="-1"></a>    <span class="kw">public</span> <span class="dt">static</span> <span class="dt">void</span> <span class="fu">main</span><span class="op">(</span><span class="bu">String</span><span class="op">[]</span> args<span class="op">)</span> <span class="op">{</span></span>
+<span id="cb3-9"><a href="#cb3-9" aria-hidden="true" tabindex="-1"></a>        SpringApplication<span class="op">.</span><span class="fu">run</span><span class="op">(</span>YourApplication<span class="op">.</span><span class="fu">class</span><span class="op">,</span> args<span class="op">);</span></span>
+<span id="cb3-10"><a href="#cb3-10" aria-hidden="true" tabindex="-1"></a>    <span class="op">}</span></span>
+<span id="cb3-11"><a href="#cb3-11" aria-hidden="true" tabindex="-1"></a><span class="op">}</span></span></code></pre></div>
+<h4 id="二確定問題原因">二、確定問題原因</h4>
+<ol type="1">
+<li>此時并不知道具體的錯誤原因，如果先入爲主確定了可能性，然后由此詢問
+AI，可能會誤入歧途，所以首先針對問題詢問可能造成現象的原因，讓 AI
+發散性尋找出可能原因，自己再對號入座會比較好。在 AI
+下獲得了核心原因是客户端自己的“登录票据”丢了，并且有以下幾點造成：
+<ul>
+<li>缺少“单点注销”过滤器</li>
+<li>应用自身的Session未能与CAS保持同步</li>
+<li>客户端应用的“回调地址”配置不一致</li>
+<li>TGT（全局票据）的有效期问题</li>
+</ul></li>
+<li>看到地址，想到項目是部署多個服務，利用 Nginx 在同一個 ip
+下根據后綴不同進行訪問的，這樣就有地址不匹配的可能性，于是詢問 Nginx
+影響及相關配置的正確性。AI
+始終抓住單點登錄的核心——共享Cookie，后續所有的排查均圍繞這一點進行。
+<ul>
+<li><code>net.unicon.cas</code>
+下發憑據的流程：服务端会在浏览器域名下种一个Cookie（叫TGC，Ticket-Granting
+Cookie），用来标识“这个用户已经在CAS登录过了”。同一浏览器中访问另外的应用时，浏览器会<strong>自动</strong>把这个Cookie发送给CAS服务端，CAS通过它判断用户已登录，从而直接颁发票据。</li>
+<li>另外的服務沒有找到對應的 cookie，可能包括 cookie
+路徑問題，域名問題，校驗地址問題等</li>
+</ul></li>
+<li>排查過后發現另外的服務并沒有配置問題，返回地址也是正確，那麽問題主要還是考慮
+cookie 問題。首先排查是否 cookie
+發送給了另外服務。通過訪問另外服務的頁面，發現并沒有對應名稱的
+cookie。<br />
+</li>
+<li>可能是域名或路徑不匹配，因爲Cookie的Domain规则是：只有访问该Domain或其子域时，才会发送Cookie。但是應用們都是使用
+<code>https://your-domain.com/app</code> 的形式，排除了域名問題。</li>
+<li>接著是 Cookie 的 Path
+限制了作用范围。于是通過訪問另外應用的鏈接，在開發者工具上獲得里響應頭中的
+cookie 内容進行分析：</li>
+</ol>
+<pre class="http"><code>set-cookie
+CASPRIVACY=; Max-Age=0; Expires=Thu, 01 Jan 1970 00:00:10 GMT; Path=/cas/
+set-cookie
+CASTGC=TGT-12527-sfXK1efNE2dxo2bJFdUYX7MQj1fRLlAMpSQ7mYEO9XUD4odruD-cas01.example.org; Path=/cas/; Secure</code></pre>
+<ol start="6" type="1">
+<li>根據上述内容直接獲取了關機信息 <code>Secure</code>，浏览器只会在
+HTTPS 连接下发送这个 Cookie，但是使用 HTTP
+访问，浏览器收到后就直接丢弃了，導致訪問另外應用時需要重新登錄。</li>
+</ol>
+<h4 id="三后續問題">三、后續問題</h4>
+<ol type="1">
+<li>爲什麽主應用不需要重新登陸，但是訪問另外的需要？<br />
+因为主應用在登录成功时，CAS 不仅试图在浏览器种下<code>CASTGC</code>
+Cookie（但因为<code>Secure</code>属性失败了），还<strong>同时颁发了一个临时的Service
+Ticket（ST）</strong>，应用A用这个ST换到了<strong>自己的Session（会话）</strong>。</li>
+</ol>
+<h3 id="貳應用登錄流程">貳、應用登錄流程</h3>
+<h4 id="第一部分应用a的成功登录">第一部分：应用A的成功登录</h4>
+<ol type="1">
+<li>访问A：浏览器请求網站地址<br />
+</li>
+<li>A发现你没登录：A应用没有你的Session，于是将你重定向到CAS服务器。</li>
+<li>在CAS登录：输入账号密码，CAS验证通过。</li>
+<li>CAS做两件事：
+<ul>
+<li><p>尝试发“全局身份证”（失败）：CAS试图在浏览器中种下
+<code>CASTGC</code>
+Cookie（<code>Path=/cas/; Secure</code>）。但因为你是HTTP访问，<code>Secure</code>属性导致浏览器<strong>拒绝存储</strong>这个Cookie。</p></li>
+<li><p>发放“临时门票”（成功）：CAS立即生成一个一次性的<code>ticket</code>（ST），并把你<strong>重定向回A应用</strong>。此时的URL是：</p>
+<pre class="text"><code>http://117.157.67.39:9606/platform/main/index?ticket=ST-12434-...</code></pre></li>
+</ul></li>
+<li>A应用凭“票”换“证”：A应用收到这个带<code>ticket</code>的请求后，<strong>立即拿着这个ticket去CAS服务器验证</strong>。CAS验证通过，告诉A：“用户合法”。</li>
+<li>A应用建立本地会话：A应用确认你是合法用户后，<strong>在自己的服务器里创建了一个Session</strong>，并通过<code>Set-Cookie</code>把<code>JSESSIONID</code>（<code>Path=/platform</code>）返回给你的浏览器。</li>
+<li>后续访问A：你再访问A的任何页面，浏览器都会带上这个<code>JSESSIONID</code>，A应用检查自己的Session，发现你已登录，所以<strong>不再需要去CAS</strong>。</li>
+</ol>
+<h4 id="第二部分应用b的失败尝试没有身份证">第二部分：应用B的失败尝试（没有“身份证”）</h4>
+<ol type="1">
+<li>访问B：浏览器请求B應用頁面地址。</li>
+<li>B发现你没登录：B应用對應Session，于是重定向到CAS服务器。</li>
+<li>浏览器访问CAS：浏览器带着请求去CAS。此时，浏览器会检查是否有与CAS服务器匹配的Cookie。
+<ul>
+<li>关键点：因为之前<code>CASTGC</code>没存上，所以<strong>浏览器根本没带这个Cookie</strong>。</li>
+</ul></li>
+<li>CAS要求你登录：CAS服务器收不到<code>CASTGC</code>，无法识是谁，所以返回登录页面，让重新输入账号密码。</li>
+</ol>
+<h3 id="分析流程總結">分析流程總結</h3>
+<pre class="mermaid">
+flowchart TD
+    A([开始]) --> B[確定背景]
+    B --> B1[明确现象与问题]
+    B1 --> B2[界定目标、范围与约束]
+    B2 --> C[发散可能原因]
+    C --> D[小心求证]
+    D --> D1[提出假设与验证标准]
+    D1 --> D2[收集数据 / 实验 / 对比]
+    D2 --> E{证据是否支持假设?}
+    E -- 否 --> F[排除或修正假设]
+    F --> C
+    E -- 部分支持 --> D1
+    E -- 是 --> G[确定结果]
+    G --> G1[确认根因/结论与证据]
+    G1 --> G2[制定措施并验证效果]
+    G2 --> G3[复盘与沉淀]
+    G3 --> H([结束])
+</pre>
+  </div>
+  
+  <script type="text/javascript">
+  for (const el of document.querySelectorAll('pre.mermaid')) {
+    pele.mount(el, el.textContent);
+  }
+  </script>
+</body>
+</html>
